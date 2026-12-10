@@ -2348,3 +2348,21 @@ test('header schema propertyNames lowercasing does not mutate the input schema',
   t.assert.strictEqual(JSON.stringify(schema), schemaBefore)
   t.assert.strictEqual(JSON.stringify(headers), headersBefore)
 })
+
+test('null and undefined response schemas raise a Fastify serialization error', async (t) => {
+  for (const invalid of [null, undefined]) {
+    for (const statusCode of ['200', '404']) {
+      const fastify = Fastify()
+      fastify.get('/', {
+        schema: { response: { 200: { type: 'object' }, [statusCode]: invalid } }
+      }, async () => ({ ok: true }))
+
+      await t.assert.rejects(fastify.ready(), (err) => {
+        t.assert.strictEqual(err.code, 'FST_ERR_SCH_SERIALIZATION_BUILD')
+        t.assert.match(err.message, new RegExp(statusCode))
+        return true
+      })
+      await fastify.close()
+    }
+  }
+})
